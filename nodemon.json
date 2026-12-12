@@ -1,0 +1,10 @@
+{
+    "ignore": [
+        "public/",
+        "resources/",
+        "storage/",
+        "docs/",
+        "docker/",
+        ".impeccable/"
+    ]
+}
