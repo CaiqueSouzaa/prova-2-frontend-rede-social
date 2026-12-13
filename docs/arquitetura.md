@@ -107,7 +107,7 @@ O Nginx não está na `data-network`, então não alcança o banco. Quem liga as
 | 15672 | `rabbitmq` | só o painel de gerenciamento; a 5672 fica na `data-network` |
 | 5172 | `nodevitehmr` | o servidor de HMR do Vite, para desenvolvimento |
 
-Postgres, Elasticsearch, Redis, a porta 5672 do RabbitMQ e o Prometheus não têm porta publicada.
+Só a 8080 escuta em todas as interfaces. A 3002, a 3003, a 15672 e a 5172 escutam só em `127.0.0.1` (o próprio computador). Postgres, Elasticsearch, Redis, a porta 5672 do RabbitMQ e o Prometheus não têm porta publicada.
 
 ## Caminho de uma mensagem do chat
 

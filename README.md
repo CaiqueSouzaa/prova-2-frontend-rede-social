@@ -36,7 +36,7 @@ Variáveis do `.env` que **precisam ser preenchidas**: nenhuma. Os valores do `.
 | Servidor MCP | http://localhost:3003/mcp |
 | HMR do Vite (desenvolvimento) | http://localhost:5172 |
 
-Portas publicadas além do Nginx:
+Portas publicadas além do Nginx, todas só em `127.0.0.1` (o próprio computador), porque não têm login próprio ou usam senha de desenvolvimento:
 
 - **3002, 3003 e 15672:** as permitidas pela prova (Grafana, MCP e o painel do RabbitMQ; a porta 5672 do RabbitMQ não sai da `data-network`).
 - **5172:** o servidor de HMR do Vite, que o briefing pede num container próprio. Ele está só na `edge-network` e repassa `/api` e `/socket.io` ao Nginx. Não enxerga o banco.
