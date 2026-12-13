@@ -1,0 +1,16 @@
+# Prometheus: busca (pull) as métricas, não recebe nada de ninguém
+global:
+  scrape_interval: 5s              # coleta a cada 5 segundos
+
+scrape_configs:
+  # API: requisições por rota, cache e Jobs despachados pelos Controllers
+  - job_name: nodeweb
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["nodeweb_host:3000"]   # alias do nodeweb na data-network (não passa pelo nginx)
+
+  # Websocket: Jobs despachados pelos Events (o chat:message despacha o SaveMessageJob)
+  - job_name: nodewebsocket
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["nodewebsocket_host:3001"]   # alias do nodewebsocket na data-network
