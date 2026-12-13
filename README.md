@@ -4,7 +4,7 @@
 
 | Integrante | Nome | RA | GitHub | O que fez |
 | --- | --- | --- | --- | --- |
-| 1 | Caique Pereira de Souza | PREENCHER | https://github.com/PREENCHER | PREENCHER |
+| 1 | Caique Pereira de Souza | 6325095 | https://github.com/PREENCHER | Tudo (Projeto individual) |
 
 ## Tema
 
