@@ -14,10 +14,14 @@ services:
       - public-volume:/app/public   # só lê o 404.html que o Vite gera
       - nodemodules-volume:/app/node_modules
     depends_on:
-      - postgres-container
-      - elasticsearch-container
-      - rabbitmq-container
-      - redis-container
+      postgres-container:
+        condition: service_started
+      elasticsearch-container:
+        condition: service_healthy   # só sobe com o Elasticsearch pronto (healthcheck lá embaixo)
+      rabbitmq-container:
+        condition: service_started
+      redis-container:
+        condition: service_started
     environment:
       POSTGRES_HOST: postgres_host
       POSTGRES_PORT: 5432
@@ -48,10 +52,14 @@ services:
       - .:/app
       - nodemodules-volume:/app/node_modules
     depends_on:
-      - postgres-container
-      - elasticsearch-container
-      - rabbitmq-container
-      - redis-container
+      postgres-container:
+        condition: service_started
+      elasticsearch-container:
+        condition: service_healthy   # o reindex logo depois do "up" espera o Elasticsearch ficar pronto
+      rabbitmq-container:
+        condition: service_started
+      redis-container:
+        condition: service_started
     environment:
       POSTGRES_HOST: postgres_host
       POSTGRES_PORT: 5432
@@ -106,9 +114,12 @@ services:
       - .:/app
       - nodemodules-volume:/app/node_modules
     depends_on:
-      - postgres-container
-      - elasticsearch-container
-      - rabbitmq-container
+      postgres-container:
+        condition: service_started
+      elasticsearch-container:
+        condition: service_healthy   # sem o Elasticsearch pronto, o SyncElasticJob falharia e a mensagem se perderia
+      rabbitmq-container:
+        condition: service_started
     environment:
       POSTGRES_HOST: postgres_host
       POSTGRES_PORT: 5432
@@ -195,8 +206,10 @@ services:
       - .:/app
       - nodemodules-volume:/app/node_modules
     depends_on:
-      - postgres-container
-      - elasticsearch-container
+      postgres-container:
+        condition: service_started
+      elasticsearch-container:
+        condition: service_healthy
     environment:
       POSTGRES_HOST: postgres_host
       POSTGRES_PORT: 5432
@@ -293,6 +306,13 @@ services:
       - xpack.security.enabled=false # Sem usuário/senha/HTTPS: só porque NÃO tem porta exposta
       - cluster.routing.allocation.disk.threshold_enabled=false # Não trava o índice se o disco do host estiver cheio
       - ES_JAVA_OPTS=-Xms512m -Xmx512m # Limita a memória da JVM
+    # Pronto quando o cluster responde: quem depende dele (condition: service_healthy) só sobe depois
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' || exit 1"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 20s
     # Sem "ports": só a rede interna (data-network) alcança o Elasticsearch
     volumes:
       - elastic-volume:/usr/share/elasticsearch/data
