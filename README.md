@@ -4,7 +4,7 @@
 
 | Integrante | Nome | RA | GitHub | O que fez |
 | --- | --- | --- | --- | --- |
-| 1 | Caique Pereira de Souza | 6325095 | https://github.com/PREENCHER | Tudo (Projeto individual) |
+| 1 | Caique Pereira de Souza | 6325095 | https://github.com/CaiqueSouzaa/prova-2-frontend-rede-social | Tudo (Projeto individual) |
 
 ## Tema
 
@@ -13,7 +13,7 @@ Rede social: posts com texto e imagem, curtidas, comentários, seguir, amizade, 
 ## Como rodar (do zero)
 
 ```sh
-git clone https://github.com/PREENCHER/prova-2-frontend-rede-social.git
+git clone https://github.com/CaiqueSouzaa/prova-2-frontend-rede-social
 cd prova-2-frontend-rede-social
 cp .env.example .env
 docker compose up -d --build
