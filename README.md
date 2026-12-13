@@ -4,7 +4,7 @@
 
 | Integrante | Nome | RA | GitHub | O que fez |
 | --- | --- | --- | --- | --- |
-| 1 | Caique Pereira de Souza | 6325095 | https://github.com/CaiqueSouzaa/prova-2-frontend-rede-social | Tudo (Projeto individual) |
+| 1 | Caique Pereira de Souza | 6325095 | https://github.com/CaiqueSouzaa | Tudo (Projeto individual) |
 
 ## Tema
 
