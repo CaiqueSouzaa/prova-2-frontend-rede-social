@@ -4,6 +4,9 @@ upstream websocket_servers {
     server nodewebsocket_host:3001;
 }
 
+# Login e cadastro: até 10 tentativas por minuto por IP (mais uma rajada de 10), contra força bruta e cadastro em massa
+limit_req_zone $binary_remote_addr zone=auth:10m rate=10r/m;
+
 server {
 
     listen ${NGINX_PORT}; # Porta em que o NGINX vai escutar, vem do .env
@@ -14,6 +17,12 @@ server {
 
     client_max_body_size 100M; # Tamanho máximo permitido do corpo da requisição
 
+    # Cabeçalhos de segurança em todas as respostas (páginas e API)
+    add_header X-Content-Type-Options nosniff always; # O navegador não "adivinha" o tipo do arquivo
+    add_header X-Frame-Options DENY always; # A página não abre dentro de iframe de outro site (clickjacking)
+    add_header Referrer-Policy same-origin always; # O endereço da página não vaza para outros sites
+    proxy_hide_header X-Powered-By; # Não anuncia que a API é Express
+
     # /metrics é do Prometheus: de fora (pelo nginx) devolve 404, com ou sem o /api e em qualquer caixa;
     # o Prometheus coleta direto no nodeweb, pela data-network
     location ~* ^/+(api/+)?metrics {
@@ -23,6 +32,26 @@ server {
     location / {
         autoindex on; # Mostra índice de arquivos se não encontrar o index
         try_files $uri.html $uri $uri/ @node; # Procura o arquivo estático => procura o diretório estático => senao vai para o bloco @node
+    }
+
+    # Login e cadastro passam pelo limite "auth". Sem diferenciar maiúsculas e com barra no fim opcional,
+    # porque o Express aceita /LOGIN e /login/ como /login. O excesso recebe 429 no formato de erro da API
+    location ~* ^/api/+(login|users)/*$ {
+        limit_req zone=auth burst=10 nodelay;
+        limit_req_status 429;
+        error_page 429 = @auth_limit;
+        rewrite ^/api/+(.*)$ /$1 break; # Tira o /api, como no bloco /api/ abaixo
+        proxy_pass http://nodeweb_host:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location @auth_limit {
+        default_type application/json;
+        return 429 '{"error":"Muitas tentativas. Espere um minuto e tente de novo."}';
     }
 
     # A API não tem prefixo: o frontend chama /api/login e o Node recebe /login (a barra no fim do proxy_pass tira o /api)
