@@ -216,7 +216,7 @@ services:
       ELASTIC_HOST: elasticsearch_host
       ELASTIC_PORT: 9200
     ports:
-      - "${MCP_PORT:-3003}:3003"   # o harness (Claude, Cursor...) conecta em http://localhost:3003/mcp
+      - "127.0.0.1:${MCP_PORT:-3003}:3003"   # só este computador: o MCP não tem login. O harness (Claude, Cursor...) conecta em http://localhost:3003/mcp
     restart: unless-stopped
     networks:
       edge-network:   # a porta publicada é o que a IA enxerga
@@ -240,7 +240,7 @@ services:
       - nginx-container
     restart: unless-stopped
     ports:
-      - "5172:5172"
+      - "127.0.0.1:5172:5172"   # só este computador: o HMR entrega o código-fonte do front
     networks:
       - edge-network   # só a borda: não enxerga o banco
 
@@ -327,7 +327,7 @@ services:
     hostname: rabbitmq-container   # nome fixo: o RabbitMQ guarda os dados pelo nome do nó, que vem do hostname
     restart: unless-stopped
     ports:
-      - "15672:15672"  # Só o painel de gerenciamento web (justificado no README); a 5672 não sai da data-network
+      - "127.0.0.1:15672:15672"  # Só o painel de gerenciamento web, só neste computador (justificado no README); a 5672 não sai da data-network
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
@@ -375,7 +375,7 @@ services:
     depends_on:
       - prometheus-container
     ports:
-      - "${GRAFANA_PORT:-3002}:3000"
+      - "127.0.0.1:${GRAFANA_PORT:-3002}:3000"   # só este computador
     volumes:
       - ./docker/grafana/provisioning:/etc/grafana/provisioning
       - grafana-volume:/var/lib/grafana
