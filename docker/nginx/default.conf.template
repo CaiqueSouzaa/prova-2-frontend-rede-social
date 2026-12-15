@@ -1,11 +1,28 @@
-# Servidores WebSocket (réplicas): o nginx distribui as CONEXÕES entre eles. O Docker devolve o IP de cada
-# réplica de nodewebsocket_host; o nginx resolve o nome na subida (réplica nova: nginx -s reload).
-upstream websocket_servers {
-    server nodewebsocket_host:3001;
+# DNS do Docker: um container que reinicia pode voltar com outro IP. Com o "resolve" abaixo, o nginx consulta
+# o nome de novo a cada 5 s; sem isso, guardaria o IP da subida e responderia 502
+resolver 127.0.0.11 valid=5s ipv6=off;
+
+# API (nodeweb)
+upstream api_servers {
+    zone api_servers 64k;
+    server nodeweb_host:3000 resolve;
 }
 
-# Login e cadastro: até 10 tentativas por minuto por IP (mais uma rajada de 10), contra força bruta e cadastro em massa
-limit_req_zone $binary_remote_addr zone=auth:10m rate=10r/m;
+# Servidores WebSocket (réplicas): o nginx distribui as CONEXÕES entre eles. O Docker devolve o IP de cada
+# réplica de nodewebsocket_host
+upstream websocket_servers {
+    zone websocket_servers 64k;
+    server nodewebsocket_host:3001 resolve;
+}
+
+# Login e cadastro: até 10 tentativas por minuto por IP (mais uma rajada de 10), contra força bruta e cadastro em massa.
+# Só o POST conta: chave vazia não entra no limite, e o GET /users é a lista de pessoas
+map $request_method $auth_limit_key {
+    default "";
+    POST $binary_remote_addr;
+}
+
+limit_req_zone $auth_limit_key zone=auth:10m rate=10r/m;
 
 server {
 
@@ -34,14 +51,14 @@ server {
         try_files $uri.html $uri $uri/ @node; # Procura o arquivo estático => procura o diretório estático => senao vai para o bloco @node
     }
 
-    # Login e cadastro passam pelo limite "auth". Sem diferenciar maiúsculas e com barra no fim opcional,
+    # Login e cadastro (POST) passam pelo limite "auth". Sem diferenciar maiúsculas e com barra no fim opcional,
     # porque o Express aceita /LOGIN e /login/ como /login. O excesso recebe 429 no formato de erro da API
     location ~* ^/api/+(login|users)/*$ {
         limit_req zone=auth burst=10 nodelay;
         limit_req_status 429;
         error_page 429 = @auth_limit;
         rewrite ^/api/+(.*)$ /$1 break; # Tira o /api, como no bloco /api/ abaixo
-        proxy_pass http://nodeweb_host:3000;
+        proxy_pass http://api_servers;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -56,7 +73,7 @@ server {
 
     # A API não tem prefixo: o frontend chama /api/login e o Node recebe /login (a barra no fim do proxy_pass tira o /api)
     location /api/ {
-        proxy_pass http://nodeweb_host:3000/; # Container Node da API, pela rede interna
+        proxy_pass http://api_servers/; # Container Node da API, pela rede interna
         proxy_http_version 1.1; # Usa versão 1.1 do HTTP para manter conexões persistentes
         proxy_set_header Host $host; # Passa pra frente o host/nome do domínio
         proxy_set_header X-Real-IP $remote_addr; # Passa pra frente o IP de origem
@@ -78,7 +95,7 @@ server {
 
     location @node {
 
-        proxy_pass http://nodeweb_host:3000; # "Passa" para o container Node na porta 3000 pelo protocolo HTTP
+        proxy_pass http://api_servers; # "Passa" para o container Node na porta 3000 pelo protocolo HTTP
         proxy_http_version 1.1; # Usa versão 1.1 do HTTP para manter conexões persistentes
         proxy_set_header Host $host; # Passa pra frente o host/nome do domínio
         proxy_set_header X-Real-IP $remote_addr; # Passa pra frente o IP de origem
