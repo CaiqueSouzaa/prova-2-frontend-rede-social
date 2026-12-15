@@ -15,4 +15,5 @@ RUN npm install -g nodemon && npm install
 # Não publica porta no host: só o nginx (edge-network) chega no websocket, em nodewebsocket_host:3001
 
 # Os argumentos (--exchange, --port) vêm do "command" do compose e entram depois do script
-ENTRYPOINT ["nodemon", "_websocket.js"]
+# --exitcrash: se o processo cair, o container termina e o "restart" do compose sobe outro (sem isso, o nodemon fica parado esperando um arquivo mudar)
+ENTRYPOINT ["nodemon", "--exitcrash", "_websocket.js"]

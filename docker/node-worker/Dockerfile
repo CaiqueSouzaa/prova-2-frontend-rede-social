@@ -15,4 +15,5 @@ RUN npm install -g nodemon && npm install
 # Não expõe porta: o worker não é servidor HTTP, só consome a fila do RabbitMQ
 
 # O argumento --queue vem do "command" do compose: um container por fila
-ENTRYPOINT ["nodemon", "_worker.js"]
+# --exitcrash: se o processo cair, o container termina e o "restart" do compose sobe outro (sem isso, o nodemon fica parado esperando um arquivo mudar)
+ENTRYPOINT ["nodemon", "--exitcrash", "_worker.js"]

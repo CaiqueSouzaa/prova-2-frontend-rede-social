@@ -15,4 +15,5 @@ RUN npm install -g nodemon && npm install
 # A porta é publicada no docker compose: é por ela que o harness (Claude, Cursor...) chega no MCP
 
 # Os argumentos (--transport, --port) vêm do "command" do compose e entram depois do script
-ENTRYPOINT ["nodemon", "_mcp.js"]
+# --exitcrash: se o processo cair, o container termina e o "restart" do compose sobe outro (sem isso, o nodemon fica parado esperando um arquivo mudar)
+ENTRYPOINT ["nodemon", "--exitcrash", "_mcp.js"]

@@ -18,4 +18,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends netcat-openbsd 
 # Não publica porta no host: só o nginx (edge-network) chega na API, em nodeweb_host:3000
 
 # Comando padrão ao iniciar o container
-ENTRYPOINT ["nodemon", "_web.js"]
+# --exitcrash: se o processo cair, o container termina e o "restart" do compose sobe outro (sem isso, o nodemon fica parado esperando um arquivo mudar)
+ENTRYPOINT ["nodemon", "--exitcrash", "_web.js"]

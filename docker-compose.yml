@@ -15,11 +15,11 @@ services:
       - nodemodules-volume:/app/node_modules
     depends_on:
       postgres-container:
-        condition: service_started
+        condition: service_healthy
       elasticsearch-container:
         condition: service_healthy   # só sobe com o Elasticsearch pronto (healthcheck lá embaixo)
       rabbitmq-container:
-        condition: service_started
+        condition: service_healthy
       redis-container:
         condition: service_started
     environment:
@@ -45,6 +45,8 @@ services:
     build:
       context: .
       dockerfile: docker/node-command/Dockerfile
+    # Sem um Command no "run", mostra a lista deles e termina com sucesso: é o que acontece no "up"
+    command: ["--help"]
     env_file:
       - .env
       - .env.docker
@@ -53,11 +55,11 @@ services:
       - nodemodules-volume:/app/node_modules
     depends_on:
       postgres-container:
-        condition: service_started
+        condition: service_healthy
       elasticsearch-container:
         condition: service_healthy   # o reindex logo depois do "up" espera o Elasticsearch ficar pronto
       rabbitmq-container:
-        condition: service_started
+        condition: service_healthy
       redis-container:
         condition: service_started
     environment:
@@ -88,8 +90,10 @@ services:
       - .:/app
       - nodemodules-volume:/app/node_modules
     depends_on:
-      - postgres-container
-      - rabbitmq-container
+      postgres-container:
+        condition: service_healthy
+      rabbitmq-container:
+        condition: service_healthy   # só sobe com o RabbitMQ aceitando conexões: numa máquina lenta, as tentativas do connect() acabariam antes
     environment:
       POSTGRES_HOST: postgres_host
       POSTGRES_PORT: 5432
@@ -115,11 +119,11 @@ services:
       - nodemodules-volume:/app/node_modules
     depends_on:
       postgres-container:
-        condition: service_started
+        condition: service_healthy
       elasticsearch-container:
         condition: service_healthy   # sem o Elasticsearch pronto, o SyncElasticJob falharia e a mensagem se perderia
       rabbitmq-container:
-        condition: service_started
+        condition: service_healthy
     environment:
       POSTGRES_HOST: postgres_host
       POSTGRES_PORT: 5432
@@ -146,8 +150,10 @@ services:
       - .:/app
       - nodemodules-volume:/app/node_modules
     depends_on:
-      - postgres-container
-      - rabbitmq-container
+      postgres-container:
+        condition: service_healthy
+      rabbitmq-container:
+        condition: service_healthy   # só sobe com o RabbitMQ aceitando conexões: numa máquina lenta, as tentativas do connect() acabariam antes
     environment:
       POSTGRES_HOST: postgres_host
       POSTGRES_PORT: 5432
@@ -173,9 +179,12 @@ services:
       - .:/app
       - nodemodules-volume:/app/node_modules
     depends_on:
-      - postgres-container
-      - rabbitmq-container
-      - redis-container
+      postgres-container:
+        condition: service_healthy
+      rabbitmq-container:
+        condition: service_healthy
+      redis-container:
+        condition: service_started
     environment:
       POSTGRES_HOST: postgres_host
       POSTGRES_PORT: 5432
@@ -207,7 +216,7 @@ services:
       - nodemodules-volume:/app/node_modules
     depends_on:
       postgres-container:
-        condition: service_started
+        condition: service_healthy
       elasticsearch-container:
         condition: service_healthy
     environment:
@@ -292,6 +301,12 @@ services:
     volumes:
       - postgres-volume:/var/lib/postgresql
       - ./docker/postgres/init:/docker-entrypoint-initdb.d
+    # Pronto quando aceita conexão por TCP: durante a criação do banco, o Postgres só atende pelo socket local
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
     networks:
       data-network:
         aliases:
@@ -331,6 +346,12 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    # Pronto quando a porta AMQP abre: é o último passo da subida do RabbitMQ
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 5672"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
     volumes:
       - rabbitmq-volume:/var/lib/rabbitmq
     networks:
