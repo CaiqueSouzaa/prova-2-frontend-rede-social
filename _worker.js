@@ -78,5 +78,8 @@ await rabbit.consume(queue, async (msg) => {
         console.log(`Job executado: ${jobName}`)
     } catch (error) {
         console.error(`Erro ao executar job ${jobName}:`, error)
+
+        // O rabbit.consume tenta de novo e, se continuar falhando, guarda a mensagem na fila <fila>.failed
+        throw error
     }
 })

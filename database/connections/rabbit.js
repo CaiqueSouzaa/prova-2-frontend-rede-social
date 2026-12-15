@@ -2,6 +2,11 @@ import { configDotenv } from 'dotenv';
 import { connect as amqpConnect } from 'amqplib';
 import { sleep } from '../../utils/sleep.js';
 
+// Job que falha volta para a fila até MAX_JOB_ATTEMPTS vezes; depois fica guardado na fila <fila>.failed
+const MAX_JOB_ATTEMPTS = 3;
+const RETRY_DELAY_SECONDS = 2;
+const ATTEMPT_HEADER = 'x-attempt';
+
 export default (() => {
     configDotenv({
         quiet: true
@@ -24,6 +29,19 @@ export default (() => {
         password: rabbitPassword
     };
 
+    // O RabbitMQ caiu ou reiniciou: canais, filas e assinaturas morreram com a conexão. O processo termina,
+    // e o "restart" do compose sobe outro, que refaz tudo (o connect espera o RabbitMQ voltar)
+    const handleLostConnection = () => {
+        const isExpected = connection === null;
+
+        if (isExpected) {
+            return;
+        }
+
+        console.error('RabbitMQ: conexão perdida. Encerrando para o container subir de novo...');
+        process.exit(1);
+    };
+
     const connect = async () => {
         if (connection) {
             return connection;
@@ -35,6 +53,9 @@ export default (() => {
         for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
             try {
                 connection = await amqpConnect(rabbitOptions);
+                connection.on('error', (error) => console.error('RabbitMQ:', error.message));
+                connection.on('close', handleLostConnection);
+
                 return connection;
             } catch (error) {
                 if (attempt === maxAttempts) {
@@ -102,7 +123,25 @@ export default (() => {
     const publish = async (queue, message, options = {}) => {
         const ch = await assertQueue(queue);
         const buffer = Buffer.from(typeof message === 'string' ? message : JSON.stringify(message));
-        return ch.sendToQueue(queue, buffer, options);
+        // persistent: a mensagem sobrevive a um restart do RabbitMQ (a fila já é durable)
+        return ch.sendToQueue(queue, buffer, { persistent: true, ...options });
+    };
+
+    // O Job falhou: tenta de novo mais tarde ou, esgotadas as tentativas, guarda em <fila>.failed (visível no painel).
+    // A cópia é publicada ANTES do ack da original: se o worker cair no meio, o RabbitMQ entrega a original de novo
+    const retryOrPark = async (queue, msg) => {
+        const attempt = Number(msg.properties.headers?.[ATTEMPT_HEADER]) || 1;
+        const content = msg.content.toString();
+
+        if (attempt >= MAX_JOB_ATTEMPTS) {
+            console.error(`Job falhou ${attempt} vezes: guardado na fila ${queue}.failed`);
+            return publish(`${queue}.failed`, content);
+        }
+
+        console.warn(`Job falhou (tentativa ${attempt}/${MAX_JOB_ATTEMPTS}), de volta à fila ${queue} em ${RETRY_DELAY_SECONDS}s...`);
+        await sleep(RETRY_DELAY_SECONDS);
+
+        return publish(queue, content, { headers: { [ATTEMPT_HEADER]: attempt + 1 } });
     };
 
     const consume = async (queue, onMessage, options = { noAck: false }) => {
@@ -112,7 +151,11 @@ export default (() => {
                 return;
             }
 
-            await onMessage(msg, ch);
+            try {
+                await onMessage(msg, ch);
+            } catch {
+                await retryOrPark(queue, msg);
+            }
 
             if (!options.noAck) {
                 ch.ack(msg);
@@ -127,8 +170,11 @@ export default (() => {
         }
 
         if (connection) {
-            await connection.close();
+            const current = connection;
+
+            // Antes do close(): é assim que o handleLostConnection sabe que o fechamento foi pedido
             connection = null;
+            await current.close();
         }
     };
 
