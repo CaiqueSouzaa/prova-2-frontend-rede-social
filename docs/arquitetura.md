@@ -1,6 +1,6 @@
 # Arquitetura
 
-Tudo sobe com `docker compose up -d --build`. O compose tem 16 serviços (15 ficam rodando; o `nodecommand` só roda quando chamado), em duas redes, e 5 entrypoints Node, cada um com a sua unidade de execução.
+Tudo sobe com `docker compose up -d --build`. O compose tem 16 serviços (15 ficam rodando; o `nodecommand` é efêmero: no `up` só mostra a lista de Commands e termina, e trabalha quando chamado), em duas redes, e 5 entrypoints Node, cada um com a sua unidade de execução.
 
 ## Containers, redes e portas
 
@@ -34,7 +34,7 @@ flowchart LR
         wnot["nodeworkernotification-container<br/><b>_worker.js</b> --queue notification<br/>→ SendNotificationJob"]
         pg[("postgres-container")]
         es[("elasticsearch-container<br/>índice users")]
-        mq[("rabbitmq-container<br/>3 filas + exchange notifications")]
+        mq[("rabbitmq-container<br/>3 filas, as .failed de cada uma<br/>e o exchange notifications")]
         redis[("redis-container<br/>cache e presença")]
         prom["prometheus-container"]
     end
@@ -135,3 +135,15 @@ sequenceDiagram
 ```
 
 O Event não grava no banco nem entrega a mensagem direto: publica no exchange e despacha o Job. As notificações seguem o mesmo caminho de volta. A API despacha o `SendNotificationJob` na fila `notification`; o worker grava a notificação e publica `notification:new` no exchange; cada `nodewebsocket` entrega à sala `user:<id>` de quem recebe.
+
+### Quem sai do grupo para de ouvir o chat
+
+`DELETE /me/groups/:id` desfaz a N×N e publica `chat:left` no exchange. Cada `nodewebsocket` avisa as conexões da pessoa e as tira da sala `group:<id>` na hora, mesmo que o chat esteja aberto em outra aba. Excluir o grupo esvazia a sala, e excluir a conta fecha as conexões da pessoa.
+
+### Job que falha
+
+O worker tenta o Job até 3 vezes, com 2 segundos entre elas. Se continuar falhando, a mensagem vai para a fila `<fila>.failed` (por exemplo, `save-message.failed`), onde fica guardada para análise no painel do RabbitMQ.
+
+### Ordem de subida
+
+Postgres, RabbitMQ e Elasticsearch têm `healthcheck`, e quem depende deles só sobe com `condition: service_healthy`. Se um processo Node cair, o `nodemon --exitcrash` termina o container e o `restart: unless-stopped` sobe outro. O mesmo vale se o RabbitMQ reiniciar: quem perde a conexão termina e volta com canais e assinaturas novos.

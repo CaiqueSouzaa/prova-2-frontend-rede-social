@@ -22,7 +22,7 @@ docker compose run --rm nodecommand-container seed
 docker compose run --rm nodecommand-container reindex
 ```
 
-O `nodecommand-container` já roda `node _command.js`: o nome do Command vem logo depois do nome do container.
+O `nodecommand-container` já roda `node _command.js`: o nome do Command vem logo depois do nome do container. No `up` ele só mostra a lista de Commands e termina (`Exited (0)`).
 
 Variáveis do `.env` que **precisam ser preenchidas**: nenhuma. Os valores do `.env.example` funcionam em desenvolvimento.
 
@@ -47,6 +47,21 @@ E-mail: `caique@example.com` · Senha: `senha123`
 
 O seed cria 8 usuários com a mesma senha. Para conversar no chat, use também `bruno.lima@example.com`.
 
+## Telas
+
+| View do briefing | Onde | O que mostra |
+| --- | --- | --- |
+| V1 Login e cadastro | `/login` e `/signup` | grava o cookie `auth_token`; erro no 401 |
+| V2 Lista paginada | `/users` | pessoas em tabela, Anterior e Próxima, selo `X-Cache` (também em `/groups` e em `/profile?u=bruno.lima`) |
+| V3 Meu perfil | `/me` | formulário controlado, `GET /me` e `PUT /me` |
+| V4 Upload de imagem | `/picture` | preview, extensão conferida, a imagem volta como blob |
+| V5 Entidade do usuário | `/my-posts` | CRUD dos meus posts |
+| V6 Outra entidade | `/groups` | CRUD de grupos |
+| V7 Relação N×N | `/my-groups` | caixas de seleção para entrar e sair dos grupos |
+| V8 Busca | `/search` | debounce de 300 ms, Elasticsearch |
+| V9 Chat da sala | `/chat` | quem está online, mensagens e "está digitando..." |
+| Extra | `/notifications` | notificações ao vivo e pedidos pendentes |
+
 ## Como provar cada servidor
 
 | Item | Comando ou clique | Resultado esperado |
@@ -55,10 +70,11 @@ O seed cria 8 usuários com a mesma senha. Para conversar no chat, use também `
 | Banco escondido | `nc -zv localhost 5432` (no Windows, rode no WSL) | recusa |
 | Volume de estáticos | `docker compose down -v && docker compose up -d --build` | o site volta sozinho (o `-v` apaga também o banco: rode `migrate`, `seed` e `reindex` de novo) |
 | Fila e worker | `docker compose logs nodeworkersyncelastic-container` e `docker compose logs nodeworkersavemessage-container` | `Job executado: SyncElasticJob` e `Job executado: SaveMessageJob` |
+| Job que falha | `docker compose logs nodeworkersavemessage-container` e, no painel do RabbitMQ, a fila `save-message.failed` | 3 tentativas; depois a mensagem fica guardada na fila `.failed`, sem se perder |
 | Websocket | o `caique` numa janela e o Bruno numa janela anônima, os dois em **Chat › Fotografia de rua** | a mensagem e o "está digitando..." aparecem na outra janela; "2 online" |
 | Notificação ao vivo | com o `caique` em **Notificações**, o Bruno curte um post do `caique` | a notificação entra no topo e o contador do menu sobe, sem recarregar |
 | Elasticsearch | **Buscar pessoas** e digitar `bruno` | Bruno Lima, com uma requisição só depois de parar de digitar |
-| Cache Redis | o `curl -i` abaixo, duas vezes | `X-Cache: MISS` e depois `X-Cache: HIT` |
+| Cache Redis | o `curl -i` abaixo, duas vezes, ou recarregar **Pessoas** | `X-Cache: MISS` e depois `X-Cache: HIT` |
 | MCP | o `curl` do `tools/list` abaixo | as 3 Tools |
 | Observabilidade | Grafana › Dashboards › **Rede Social**, depois de usar a aplicação | requisições por rota, erros, acerto do cache e Jobs por minuto |
 
