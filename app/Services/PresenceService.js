@@ -18,6 +18,24 @@ async function leave(groupId, socketId) {
     return redis.hDel(keyOf(groupId), socketId)
 }
 
+/** Tira todas as conexões da pessoa no grupo (ela pode estar em duas abas) */
+async function leaveUser(groupId, userId) {
+    const entries = await redis.hGetAll(keyOf(groupId))
+    const socketIds = Object.keys(entries).filter((socketId) => JSON.parse(entries[socketId]).id === userId)
+
+    await Promise.all(socketIds.map((socketId) => leave(groupId, socketId)))
+}
+
+/** Grupo excluído: ninguém mais está online nele */
+async function clear(groupId) {
+    return redis.del(keyOf(groupId))
+}
+
+/** Subida do websocket: apaga a presença de conexões que morreram com o processo anterior; quem reconecta entra de novo */
+async function reset() {
+    return redis.delByPattern(keyOf('*'))
+}
+
 /** Lista sem repetição (a mesma pessoa pode estar em duas abas), em ordem de nome de usuário */
 async function online(groupId) {
     const entries = await redis.hGetAll(keyOf(groupId))
@@ -30,5 +48,8 @@ async function online(groupId) {
 export default {
     join,
     leave,
+    leaveUser,
+    clear,
+    reset,
     online
 }

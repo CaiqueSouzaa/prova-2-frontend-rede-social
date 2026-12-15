@@ -3,6 +3,7 @@ import GroupModel from '../Models/GroupModel.js'
 import GroupMemberModel from '../Models/GroupMemberModel.js'
 import UserModel from '../Models/UserModel.js'
 import CacheService from './CacheService.js'
+import ChatService from './ChatService.js'
 import { serviceError } from '../../utils/serviceError.js'
 import { toPaginated } from '../../utils/pagination.js'
 import { isUuid } from '../../utils/uuid.js'
@@ -122,6 +123,7 @@ async function remove(userId, groupId) {
 
     await group.destroy()
     await forgetList()
+    await ChatService.closeRoom(groupId)
 }
 
 /** GET /me/groups: os grupos de que participo */
@@ -172,7 +174,7 @@ async function join(userId, groupIds) {
     return { added: addedIds, existing: existingIds }
 }
 
-/** DELETE /me/groups/:id: desassocia na N×N; o dono não sai do próprio grupo */
+/** DELETE /me/groups/:id: desassocia na N×N e tira a pessoa da sala do chat; o dono não sai do próprio grupo */
 async function leave(userId, groupId) {
     const group = await GroupModel.findByPk(groupId, { attributes: ['id', 'owner_id'] })
 
@@ -191,6 +193,7 @@ async function leave(userId, groupId) {
     }
 
     await forgetList()
+    await ChatService.removeMember(userId, groupId)
 }
 
 /** A regra do chat: só quem tem a relação N×N com o grupo entra na sala */

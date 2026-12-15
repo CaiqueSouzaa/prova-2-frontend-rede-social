@@ -32,6 +32,13 @@ export interface ChatTypingPayload {
     username: string
 }
 
+/** Deixei de participar (saí em outra aba ou o grupo foi excluído): o servidor já me tirou da sala leaveRoom */
+export interface ChatLeftPayload {
+    room: string
+    leaveRoom: string
+    groupId: string
+}
+
 export interface ChatErrorPayload {
     room: string
     message: string
@@ -47,6 +54,7 @@ export interface ServerToClientEvents {
     "chat:online": (payload: ChatOnlinePayload) => void
     "chat:message": (payload: ChatMessagePayload) => void
     "chat:typing": (payload: ChatTypingPayload) => void
+    "chat:left": (payload: ChatLeftPayload) => void
     "chat:error": (payload: ChatErrorPayload) => void
     "notification:new": (payload: NotificationPayload) => void
 }

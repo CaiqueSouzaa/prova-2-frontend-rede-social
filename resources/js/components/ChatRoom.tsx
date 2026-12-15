@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import type { FormEvent } from "react"
 import { isCancel } from "axios"
 import type { Group, Message } from "../types/api"
-import type { ChatErrorPayload, ChatLine, ChatMessagePayload, ChatOnlinePayload, ChatTypingPayload, OnlineUser } from "../types/chat"
+import type { ChatErrorPayload, ChatLeftPayload, ChatLine, ChatMessagePayload, ChatOnlinePayload, ChatTypingPayload, OnlineUser } from "../types/chat"
 import { groupMessageListApi } from "../api/groupMessageListApi"
 import { createSocket } from "../utils/socket"
 import type { AppSocket } from "../utils/socket"
@@ -61,6 +61,7 @@ export function ChatRoom({ group, meId }: ChatRoomProps) {
     const [typing, setTyping] = useState<Record<string, TypingEntry>>({})
     const [isConnected, setIsConnected] = useState(false)
     const [isJoined, setIsJoined] = useState(false)
+    const [hasLeft, setHasLeft] = useState(false)
     const [isLoadingHistory, setIsLoadingHistory] = useState(true)
     const [error, setError] = useState("")
     const [text, setText] = useState("")
@@ -109,6 +110,16 @@ export function ChatRoom({ group, meId }: ChatRoomProps) {
             if (payload.groupId !== groupId) return
             setOnline(payload.users)
             setIsJoined(true)
+            setHasLeft(false)
+        }
+
+        // Saí do grupo em outra aba, ou ele foi excluído: o servidor já me tirou da sala
+        const handleLeft = (payload: ChatLeftPayload) => {
+            if (payload.groupId !== groupId) return
+            setIsJoined(false)
+            setHasLeft(true)
+            setOnline([])
+            setTyping({})
         }
 
         const handleMessage = (payload: ChatMessagePayload) => {
@@ -132,6 +143,7 @@ export function ChatRoom({ group, meId }: ChatRoomProps) {
         socket.on("chat:online", handleOnline)
         socket.on("chat:message", handleMessage)
         socket.on("chat:typing", handleTyping)
+        socket.on("chat:left", handleLeft)
         socket.on("chat:error", handleError)
 
         // Limpeza: tira os ouvintes e desconecta (o servidor tira a presença e avisa a sala)
@@ -142,6 +154,7 @@ export function ChatRoom({ group, meId }: ChatRoomProps) {
             socket.off("chat:online", handleOnline)
             socket.off("chat:message", handleMessage)
             socket.off("chat:typing", handleTyping)
+            socket.off("chat:left", handleLeft)
             socket.off("chat:error", handleError)
             socket.disconnect()
             socketRef.current = null
@@ -197,7 +210,8 @@ export function ChatRoom({ group, meId }: ChatRoomProps) {
     }
 
     const typingNames = Object.values(typing).map(entry => entry.username)
-    const status = isJoined ? "conectado" : isConnected ? "entrando..." : "desconectado"
+    const status = isJoined ? "conectado" : hasLeft ? "fora do grupo" : isConnected ? "entrando..." : "desconectado"
+    const placeholder = isJoined ? "Escreva uma mensagem..." : hasLeft ? "Você não participa mais deste grupo" : "Conectando..."
 
     return (
         <section className="card chat-room" aria-label={`Chat do grupo ${group.name}`}>
@@ -242,6 +256,7 @@ export function ChatRoom({ group, meId }: ChatRoomProps) {
 
             <div className="chat-typing px-3 small text-body-secondary" aria-live="polite">{typingText(typingNames)}</div>
 
+            {hasLeft && <div className="px-3"><Alert variant="info" message="Você não participa mais deste grupo: as mensagens novas não chegam aqui." /></div>}
             {error !== "" && <div className="px-3"><Alert variant="danger" message={error} onClose={() => setError("")} /></div>}
 
             <form className="card-footer bg-transparent d-flex gap-2" onSubmit={handleSubmit}>
@@ -250,7 +265,7 @@ export function ChatRoom({ group, meId }: ChatRoomProps) {
                     ref={inputRef}
                     id="chat-input"
                     className="form-control"
-                    placeholder={isJoined ? "Escreva uma mensagem..." : "Conectando..."}
+                    placeholder={placeholder}
                     autoComplete="off"
                     maxLength={MAX_MESSAGE}
                     value={text}

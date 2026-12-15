@@ -9,6 +9,7 @@ import { register } from './utils/metrics.js'
 import rabbit from './database/connections/rabbit.js'
 import ParseCookiesMiddleware from './app/Http/Middlewares/ParseCookiesMiddleware.js'
 import AuthService from './app/Services/AuthService.js'
+import PresenceService from './app/Services/PresenceService.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -71,6 +72,7 @@ io.use((socket, next) => {
 })
 
 await rabbit.connect()
+await PresenceService.reset()
 
 // O Event só enxerga "notify": o exchange fica preso aqui, na hora de montar
 const notify = (event, payload) => rabbit.notify(exchange, event, payload)
@@ -102,6 +104,16 @@ await rabbit.subscribe(exchange, (event, payload) => {
     }
 
     io.to(payload.room).emit(event, payload)
+
+    // Quem perdeu o acesso (saiu do grupo, grupo excluído) recebe o aviso e deixa a sala payload.leaveRoom
+    if (payload.leaveRoom) {
+        io.in(payload.room).socketsLeave(payload.leaveRoom)
+    }
+
+    // Conta excluída: fecha as conexões da pessoa
+    if (payload.disconnect) {
+        io.in(payload.room).disconnectSockets()
+    }
 })
 
 const shutdown = async () => {
