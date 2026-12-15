@@ -3,11 +3,13 @@ import UserModel, { USER_PUBLIC_ATTRIBUTES } from '../Models/UserModel.js'
 import PostModel from '../Models/PostModel.js'
 import SyncElasticJob from '../Jobs/SyncElasticJob.js'
 import CacheService from './CacheService.js'
+import ChatService from './ChatService.js'
 import StorageService from './StorageService.js'
 import FollowService from './FollowService.js'
 import FriendshipService from './FriendshipService.js'
 import PostService from './PostService.js'
 import { serviceError } from '../../utils/serviceError.js'
+import { toPaginated } from '../../utils/pagination.js'
 
 /**
  * Regra de negócio do usuário: cadastro, o próprio perfil (/me), foto, exclusão da conta
@@ -59,6 +61,28 @@ function toUniqueError(error) {
 
 async function dispatchSync(userId) {
     return SyncElasticJob.dispatch(SYNC_QUEUE, { userId })
+}
+
+async function forgetList() {
+    return CacheService.forget('users:list:*')
+}
+
+async function listFromDatabase({ page, limit, offset }) {
+    const { rows, count } = await UserModel.findAndCountAll({
+        attributes: USER_PUBLIC_ATTRIBUTES,
+        order: [['profile_name', 'ASC'], ['id', 'ASC']],
+        limit: limit,
+        offset: offset
+    })
+
+    return toPaginated({ page, limit, total: count, data: rows.map((row) => row.toJSON()) })
+}
+
+/** GET /users: cache-aside, chave users:list:<page>:<limit>; só os dados públicos de cada pessoa */
+async function list(pagination) {
+    const key = `users:list:${pagination.page}:${pagination.limit}`
+
+    return CacheService.remember(key, 'users', () => listFromDatabase(pagination))
 }
 
 /** O próprio perfil (com e-mail, sem senha): só GET /me e PUT /me devolvem isso */
@@ -121,6 +145,7 @@ async function create({ username, profile_name, email, password }) {
         throw toUniqueError(error)
     })
 
+    await forgetList()
     await dispatchSync(user.id)
 
     return findMe(user.id)
@@ -161,6 +186,7 @@ async function update(userId, body = {}) {
 
     // Os posts em cache levam os nomes do autor
     await CacheService.forget(`posts:user:${userId}:*`)
+    await forgetList()
     await dispatchSync(userId)
 
     return findMe(userId)
@@ -182,6 +208,8 @@ async function remove(userId) {
     // e os grupos de que era dona somem da lista
     await CacheService.forget('posts:user:*')
     await CacheService.forget('groups:list:*')
+    await forgetList()
+    await ChatService.disconnectUser(userId)
     await dispatchSync(userId)
 }
 
@@ -199,6 +227,7 @@ async function updatePicture(userId, file) {
 
     await StorageService.remove('users', previousPicture)
     await CacheService.forget(`posts:user:${userId}:*`)
+    await forgetList()
 
     return user
 }
@@ -251,6 +280,7 @@ async function getProfile(viewerId, username) {
 export default {
     USERNAME_PATTERN,
     toPublic,
+    list,
     findMe,
     findByUsername,
     create,

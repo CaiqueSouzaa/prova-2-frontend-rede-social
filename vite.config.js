@@ -53,6 +53,7 @@ export default defineConfig({
                 "./resources/index.html",
                 "./resources/login.html",
                 "./resources/signup.html",
+                "./resources/users.html",
                 "./resources/profile.html",
                 "./resources/me.html",
                 "./resources/picture.html",

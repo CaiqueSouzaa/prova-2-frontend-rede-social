@@ -7,7 +7,7 @@ const apiClient = axios.create({
   withCredentials: true, // Envia o cookie auth_token automaticamente, sem cabeçalho manual
 });
 
-// No login e no cadastro, o 401 é mostrado na própria tela
+// No login e no cadastro (os dois POST), o 401 é mostrado na própria tela; o GET /users exige token como as outras rotas
 const PUBLIC_ROUTES = ["/login", "/users"];
 
 // Todo 401 apaga o cookie e volta ao login.
@@ -16,7 +16,7 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error: unknown) => {
     const isUnauthorized = axios.isAxiosError(error) && error.response?.status === 401;
-    const isPublicRoute = axios.isAxiosError(error) && PUBLIC_ROUTES.includes(error.config?.url ?? "");
+    const isPublicRoute = axios.isAxiosError(error) && error.config?.method === "post" && PUBLIC_ROUTES.includes(error.config?.url ?? "");
     const isAccountGone = axios.isAxiosError(error) && error.response?.status === 404 && error.config?.url === "/me";
 
     if ((isUnauthorized && !isPublicRoute) || isAccountGone) {

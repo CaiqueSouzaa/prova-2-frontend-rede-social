@@ -2,7 +2,7 @@ import redis from '../../database/connections/redis.js'
 import { cacheHits, cacheMisses } from '../../utils/metrics.js'
 
 /**
- * Cache-aside no Redis para as listagens (GET /groups e GET /users/:username/posts).
+ * Cache-aside no Redis para as listagens (GET /users, GET /groups e GET /users/:username/posts).
  * Lê do Redis; se não achar (MISS), lê do Postgres pelo loader e grava com TTL.
  * O resultado diz de onde veio: o Controller põe isso no cabeçalho X-Cache.
  */

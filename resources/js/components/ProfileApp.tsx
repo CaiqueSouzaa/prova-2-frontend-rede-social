@@ -17,7 +17,7 @@ type ProfileAppProps = {
 
 const POSTS_PER_PAGE = 5
 
-// V2 · Lista paginada: o perfil de uma pessoa e os posts dela, com "Anterior"/"Próxima" e o selo do cache
+// V2 · Perfil: o perfil de uma pessoa e os posts dela, com "Anterior"/"Próxima" e o selo do cache
 export function ProfileApp({ username }: ProfileAppProps) {
     const hasUsername = username !== ""
     const { data: me } = useAxios<Me>("/me")

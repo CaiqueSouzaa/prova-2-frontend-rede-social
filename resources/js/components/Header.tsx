@@ -8,7 +8,7 @@ import { closeSocket } from "../utils/socket"
 import { notificationIcon, notificationLink, notificationText } from "../utils/notificationText"
 import { Avatar } from "./Avatar"
 
-export type PageKey = "my-posts" | "search" | "notifications" | "groups" | "my-groups" | "chat" | "profile" | "me" | "picture"
+export type PageKey = "my-posts" | "users" | "search" | "notifications" | "groups" | "my-groups" | "chat" | "profile" | "me" | "picture"
 
 type HeaderProps = {
     active: PageKey
@@ -74,6 +74,7 @@ export function Header({ active, unreadCount }: HeaderProps) {
 
     const links: NavLink[] = [
         { key: "my-posts", href: "/my-posts", label: "Meus posts", icon: "fa-house" },
+        { key: "users", href: "/users", label: "Pessoas", icon: "fa-users" },
         { key: "search", href: "/search", label: "Buscar pessoas", icon: "fa-magnifying-glass" },
         { key: "notifications", href: "/notifications", label: "Notificações", icon: "fa-bell" },
         { key: "groups", href: "/groups", label: "Grupos", icon: "fa-people-group" },
